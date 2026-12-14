@@ -1,0 +1,2 @@
+{ "name": "sushi-draft-party", "version": "1.0.0", "description": "Online pick-and-pass sushi card game for friends (fan-made)", "main": "server.js",
+  "scripts": { "start": "node server.js", "test": "node test/sim.js" }, "engines": { "node": ">=18" }, "license": "MIT" }
