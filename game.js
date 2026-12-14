@@ -23,7 +23,7 @@ function makeCards(def) {
     for (let i = 0; i < (v.count || 1); i++) {
       out.push({
         uid: newUid(), type: def.id, key: v.key,
-        name: v.name || def.name, jp: v.jp || def.jp, emoji: v.emoji || def.emoji, bg: v.bg || def.bg,
+        name: v.name || def.name, emoji: v.emoji || def.emoji, img: v.img || def.img, bg: v.bg || def.bg,
         props: clone(v.props || {}),
       });
     }
@@ -59,6 +59,8 @@ class Game {
     this.dessertPile = shuffle(this.defs.filter((d) => d.cat === 'dessert').flatMap(makeCards));
     this.startRound();
   }
+
+  dir() { return this.round === 3 ? -1 : 1; } // round 3 passes the other way
 
   P(id) { return this.players.find((p) => p.id === id) || fail('Unknown player'); }
 
@@ -171,7 +173,8 @@ class Game {
     this.defs.forEach((d) => d.onTurnEnd && d.onTurnEnd(ctx));
     this.players.forEach((p) => { if (p.ret.length) { p.hand.push(...p.ret); p.ret = []; } });
     const hands = this.players.map((p) => p.hand);
-    this.players.forEach((p, i) => { p.hand = hands[(i - 1 + this.n) % this.n]; });
+    const dir = this.dir();
+    this.players.forEach((p, i) => { p.hand = hands[(i - dir + this.n) % this.n]; });
     this.turn++;
     if (this.players.every((p) => !p.hand.length)) return this.endRound();
     this.phase = 'pick';
@@ -219,7 +222,7 @@ class Game {
     const me = viewerId ? this.players.find((p) => p.id === viewerId) : null;
     const t0 = me && me.tasks[0] && me.tasks[0].ready ? me.tasks[0] : null;
     return {
-      round: this.round, rounds: ROUNDS, turn: this.turn, turns: this.handSize, phase: this.phase, note: this.note,
+      round: this.round, rounds: ROUNDS, dir: this.dir(), turn: this.turn, turns: this.handSize, phase: this.phase, note: this.note,
       menu: this.menu, sheet: this.sheet, standings: this.standings, spareCount: this.spare.length,
       players: this.players.map((p) => ({
         id: p.id, total: p.total, handCount: p.hand.length, picked: !!p.pick,

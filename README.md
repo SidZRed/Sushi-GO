@@ -1,4 +1,4 @@
-# 🍣 Sushi Draft Party (fan-made)
+# 🍣 Sushi Go
 
 A pick-and-pass sushi card game for 2–8 friends, inspired by Sushi Go Party!. No accounts: one person creates a room, shares the link, everyone plays in the browser (phone or desktop).
 
@@ -24,4 +24,4 @@ Everything is in `public/cards.js`. Add one `def({...})` block (see the header c
 ## Not included yet
 Spoon and Takeout Box (the two most complex specials) and the board-game "pass both ways" variant. Menu and Special Order are limited to 2–6 players, as in the original.
 
-Fan project for personal play; not affiliated with Gamewright. Please support the original game.
+Inspired by Sushi Go Party! (Gamewright). Card art here is original/emoji-based; put your own pictures on cards with the `img` field in `public/cards.js`.

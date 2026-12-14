@@ -9,7 +9,8 @@
    ----------------------
    id         unique key
    cat        'nigiri' | 'roll' | 'appetizer' | 'special' | 'dessert'
-   name, jp   display names
+   name       display name (optional jp = Japanese name, not shown)
+   img        optional image URL for the card face (instead of the emoji)
    emoji      face emoji (or give each variant its own)
    bg         pastel card colour          color  "colour group" (Soy Sauce / Tea count these)
    count      copies in the deck          variants  [{key,name,emoji,count,props}] for cards with several faces
@@ -99,7 +100,7 @@
 
   /* ===== NIGIRI (always in the game) ===== */
   def({
-    id: 'nigiri', cat: 'nigiri', name: 'Nigiri', jp: '握り', color: 'nigiri', bg: '#FFE8B0', locked: true,
+    id: 'nigiri', cat: 'nigiri', name: 'Nigiri', jp: '握り', emoji: '🍣', color: 'nigiri', bg: '#FFE8B0', locked: true,
     variants: [
       { key: 'egg',    name: 'Egg Nigiri',    jp: '卵',   emoji: '🍳', count: 5,  props: { value: 1 } },
       { key: 'salmon', name: 'Salmon Nigiri', jp: '鮭',   emoji: '🍣', count: 10, props: { value: 2 }, bg: '#FFD0BE' },
@@ -126,7 +127,7 @@
 
   /* ===== ROLLS (pick one per game) ===== */
   def({
-    id: 'maki', cat: 'roll', name: 'Maki Roll', jp: '巻き', color: 'maki', bg: '#FFC7C7',
+    id: 'maki', cat: 'roll', name: 'Maki Roll', jp: '巻き', emoji: '🍥', color: 'maki', bg: '#FFC7C7',
     variants: [
       { key: 'm1', emoji: '🍥', count: 6,  props: { rolls: 1 } },
       { key: 'm2', emoji: '🍥', count: 12, props: { rolls: 2 } },
@@ -326,7 +327,7 @@
   });
   const FR = { wm: '🍉', pa: '🍍', or: '🍊' };
   def({
-    id: 'fruit', cat: 'dessert', name: 'Fruit', jp: 'フルーツ', color: 'fruit', bg: '#FFD6D6',
+    id: 'fruit', cat: 'dessert', name: 'Fruit', jp: 'フルーツ', emoji: '🍉', color: 'fruit', bg: '#FFD6D6',
     variants: [
       ['wm', 'wm', 2], ['pa', 'pa', 2], ['or', 'or', 2], ['wm', 'pa', 3], ['pa', 'or', 3], ['or', 'wm', 3],
     ].map(([a, b, n]) => ({ key: a + b, emoji: FR[a] + FR[b], count: n, props: { fruits: [a, b] } })),
@@ -396,7 +397,7 @@
       'Everyone gets a hand (2–3 players: 10 cards, 4–5: 9, 6–7: 8, 8: 7).',
       '1. Everyone secretly picks ONE card and locks it in. You can change your mind until the last player locks in.',
       '2. All picks are revealed at the same time and placed on your table.',
-      '3. Everyone passes their remaining hand to the player on their left and receives a hand from the right.',
+      '3. Everyone passes their remaining hand to the next player and receives a hand from the previous one. Rounds 1 and 2 pass forward; round 3 passes the other way. The game always shows who you pass to.',
       'Repeat until the hands run out. Then the round is scored (see the Score sheet), table cards are discarded — except desserts, which are kept in your fridge until the end.',
     ]},
     { title: 'Desserts', body: [
