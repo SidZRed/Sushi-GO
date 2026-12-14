@@ -165,3 +165,53 @@ table.sc td.neg{color:var(--bad);font-weight:900}
 .conn{background:#6b4e00;color:#ffe9a8;text-align:center;font-weight:800;padding:3px;font-size:.85rem}
 
 @media(max-width:560px){.code{letter-spacing:1px;padding:0 9px}.pill{min-width:34px;padding:0 9px}.top{gap:4px}.logo{font-size:1rem}}
+
+/* ring layout */
+:root{--sw:96px;--sh:92px}
+@media(min-width:700px){:root{--sw:158px;--sh:96px}}
+.ring{position:relative;margin:2px auto 6px;max-width:940px;height:var(--rh-m)}
+@media(min-width:700px){.ring{height:var(--rh-d)}}
+.seat{position:absolute;width:var(--sw);left:calc(50% + var(--ax) * (50% - var(--sw) / 2));top:calc(50% + var(--ay) * (50% - var(--sh) / 2));
+  transform:translate(-50%,-50%);background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:5px 6px;cursor:pointer;min-width:0;z-index:1}
+.seat.ready{border-color:#2f6b52}
+.seat.to{border-color:#e8c25a;box-shadow:0 0 0 3px rgba(232,194,90,.22)}
+.seat.from{border-color:#5aa7e8}
+.seat .sh{display:flex;align-items:center;gap:4px;font-weight:900;font-size:.78rem}
+.seat .sh .av{width:20px;height:20px;font-size:.65rem}
+.seat .bn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:1}
+.seat .sm{display:flex;align-items:center;gap:6px;margin:2px 0 3px;font-size:.72rem;color:var(--ink2);font-weight:800}
+.seat .sc,.board .sc{background:var(--sun);color:#3b2a00;border-radius:7px;padding:0 6px;font-size:.8rem}
+.tag{font-size:.58rem;color:#e8c25a;white-space:nowrap;margin-left:auto}
+.seat.from .tag{color:#7bbcf2}
+.tcs{display:flex;flex-wrap:wrap;gap:3px}
+.tc{display:inline-flex;align-items:center;gap:2px;background:var(--panel2);border:1.5px solid var(--line);border-radius:8px;padding:0 4px;font-size:.72rem;line-height:1.5;color:var(--ink)}
+.tc b{font-size:.72rem}
+.tc.des{border-style:dashed}
+.tc.lead{border-color:var(--sun);background:#3a331f}
+.tc.new{animation:pop .5s ease-out}
+.tcs.big{margin:6px 0 2px;gap:5px}
+.tcs.big .tc{font-size:.95rem;padding:1px 9px;border-radius:10px}
+.tcs.big .tc b{font-size:.9rem}
+.hub{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:78px;height:78px;border-radius:50%;border:2px dashed var(--line);display:grid;place-items:center;color:var(--teal);font-size:2.2rem;opacity:.85}
+.hub span{display:block;animation:spin 10s linear infinite}
+.hub.ccw span{animation-direction:reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+.board.me .bn{flex:none}
+.board.me{margin-bottom:0}
+.boards{display:none}
+.mini.fr{opacity:.9;outline:2px dashed #5aa7e8}
+
+.wrap.game{padding-bottom:270px}
+:root{--sw:94px;--sh:104px}
+.seat{border-left:5px solid var(--pc,#555)}
+.seat .tag{position:absolute;top:-9px;right:8px;background:#e8c25a;color:#3b2a00;border-radius:6px;padding:0 6px;font-size:.58rem;font-weight:900;margin:0}
+.seat.from .tag{background:#7bbcf2;color:#06233d}
+.seat .tc{font-size:.64rem;padding:0 3px;line-height:1.45}
+.seat .tc b{font-size:.66rem}
+.seat .sh .av{display:none}
+.seat .bn{font-size:.76rem}
+@media(min-width:700px){:root{--sw:158px;--sh:100px}.seat .sh .av{display:grid}.seat{border-left-width:2px}.seat .tc{font-size:.72rem;padding:0 4px}.seat .tc b{font-size:.72rem}}
+.tcs.mine{justify-content:center;padding:6px 4px 0}
+.tcs.mine .tc{font-size:.85rem;padding:1px 8px}
+.tcs.mine .tc b{font-size:.82rem}
+.handbar .cards{padding-top:14px}

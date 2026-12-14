@@ -51,7 +51,7 @@ function leaveLocal(msg) {
   if (msg) toast(msg);
   render();
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && ui.es && ui.es.readyState === 2) connect(); });
+document.addEventListener('visibilitychange', () => { if (S) render(); if (!document.hidden && ui.es && ui.es.readyState === 2) connect(); });
 
 /* ---------- tiny helpers ---------- */
 let toastT;
@@ -177,30 +177,94 @@ function statusHTML() {
     txt = me && me.task ? 'Your extra choice' : `Waiting: ${names(G.players.filter((p) => p.waiting))}`;
   } else if (G.phase === 'roundEnd') txt = 'Round over';
   else if (G.phase === 'gameEnd') txt = 'Game over';
-  const i = G.players.findIndex((p) => p.id === you());
-  const nextId = i >= 0 ? G.players[(i + G.dir + G.players.length) % G.players.length].id : null;
-  const pass = nextId && ['pick', 'tasks'].includes(G.phase) ? `<span class="pass">${G.dir > 0 ? '→' : '←'} pass to ${esc(pname(nextId))}${G.dir < 0 ? ' (reversed)' : ''}</span>` : '';
-  return `<div class="status"><span class="rt">R${G.round}/${G.rounds}</span><span>Turn ${Math.min(G.turn, G.turns)}/${G.turns}</span><span class="grow">${txt}</span>${G.note ? `<span class="note">${esc(G.note)}</span>` : ''}${pass}
+  const dirTxt = G.dir > 0 ? '↻ clockwise' : '↺ reversed';
+  return `<div class="status"><span class="rt">R${G.round}/${G.rounds}</span><span>Turn ${Math.min(G.turn, G.turns)}/${G.turns}</span><span class="grow">${txt}</span>${G.note ? `<span class="note">${esc(G.note)}</span>` : ''}<span class="pass">${dirTxt}</span>
     ${G.phase === 'roundEnd' && ui.dismissed === G.phase + G.round && !S.spectator ? '<button class="btn small" data-act="next">Next round</button>' : ''}
     ${G.phase === 'gameEnd' && ui.dismissed === 'end' ? '<button class="btn small" data-act="reopen">Results</button>' : ''}</div>`;
 }
 
 
+const isDes = (c) => C.BY_ID[c.type].cat === 'dessert';
+const sumRolls = (cs) => cs.reduce((a, c) => a + (c.props.rolls || 0), 0);
+// numbers used to crown the current leader of each race
+function raceValue(p, id) {
+  const all = p.table.concat(p.fridge).filter((c) => c.type === id);
+  return id === 'maki' || id === 'uramaki' ? sumRolls(all) : all.length;
+}
+// a row of small "emoji + number" chips: what this player has played so far
+function tallyHTML(p, leaders, big) {
+  const newTypes = new Set(p.last.map((c) => c.type));
+  const chips = [];
+  const by = {};
+  p.table.filter((c) => !isDes(c)).forEach((c) => (by[c.type] = by[c.type] || []).push(c));
+  const chip = (cls, emoji, text, title, id) => `<span class="tc ${cls} ${newTypes.has(id) ? 'new' : ''}" title="${esc(title)}">${emoji}<b>${esc(text)}</b></span>`;
+  C.DEFS.forEach((d) => {
+    const cs = by[d.id];
+    if (!cs) return;
+    if (d.id === 'wasabi') { const free = cs.filter((c) => !c.used).length; if (free) chips.push(chip('', d.emoji, free, 'Unused wasabi', d.id)); return; }
+    let text = cs.length, title = d.name + ' ×' + cs.length;
+    if (d.id === 'nigiri') { text = cs.reduce((a, c) => a + c.props.value * (c.wasabi ? 3 : 1), 0) + 'pt'; title = cs.length + ' nigiri'; }
+    if (d.id === 'maki') { text = sumRolls(cs) + 'r'; title = sumRolls(cs) + ' maki rolls'; }
+    if (d.id === 'uramaki') { text = sumRolls(cs) + '/10'; title = sumRolls(cs) + ' uramaki rolls (race to 10)'; }
+    const lead = leaders[d.id] && raceValue(p, d.id) === leaders[d.id] ? 'lead' : '';
+    chips.push(chip(lead, d.emoji, text, title + (lead ? ' — leading' : ''), d.id));
+  });
+  // desserts (fridge + this round)
+  C.DEFS.filter((d) => d.cat === 'dessert' && g().menu.includes(d.id)).forEach((d) => {
+    const cs = p.fridge.concat(p.table.filter(isDes)).filter((c) => c.type === d.id);
+    if (!cs.length) return;
+    let text = cs.length;
+    if (d.id === 'fruit') { const f = { wm: 0, pa: 0, or: 0 }; cs.forEach((c) => c.props.fruits.forEach((x) => f[x]++)); text = `🍉${f.wm} 🍍${f.pa} 🍊${f.or}`; }
+    const lead = leaders[d.id] && raceValue(p, d.id) === leaders[d.id] ? 'lead' : '';
+    chips.push(chip('des ' + lead, d.id === 'fruit' ? '' : d.emoji, text, d.name + ' (saved for the end)', d.id));
+  });
+  return chips.length ? chips.join('') : '<span class="empty">–</span>';
+}
+
+function getLeaders() {
+  const out = {};
+  ['maki', 'temaki', 'uramaki', 'pudding'].forEach((id) => { const mx = Math.max(...g().players.map((p) => raceValue(p, id))); if (mx > 0) out[id] = mx; });
+  return out;
+}
+function seatHTML(p, o) {
+  const info = S.players.find((x) => x.id === p.id);
+  const G = g();
+  const waiting = G.phase === 'pick' ? !p.picked : G.phase === 'tasks' ? p.waiting : false;
+  const st = !info.online ? (info.auto ? '🤖' : '💤') : G.phase === 'pick' || G.phase === 'tasks' ? (waiting ? '⏳' : '✅') : '';
+  const tag = o.tag ? `<span class="tag">${o.tag}</span>` : '';
+  return `<div class="seat ${o.cls || ''} ${waiting ? '' : 'ready'}" style="--pc:${COLORS[pidx(p.id) % COLORS.length]};${o.style || ''}" data-act="peek" data-pid="${p.id}">
+    <div class="sh">${avatar(p.id)}<span class="bn">${esc(info.name)}</span><span class="st">${st}</span></div>
+    ${tag}<div class="sm"><b class="sc">${p.total}</b><span class="meta">🂠${p.handCount}</span></div>
+    <div class="tcs">${tallyHTML(p, o.leaders)}</div></div>`;
+}
+const RING_H = { 1: [120, 120], 2: [160, 160], 3: [280, 260], 4: [340, 320], 5: [400, 340], 6: [450, 360], 7: [500, 380], 8: [520, 400] };
 function boardsHTML() {
   const G = g();
   const n = G.players.length;
   const i = G.players.findIndex((p) => p.id === you());
-  const order = i >= 0 ? G.players.slice(i).concat(G.players.slice(0, i)) : G.players; // me first, then in seat order
-  const nextId = i >= 0 ? G.players[(i + G.dir + n) % n].id : null;
-  return `<div class="boards">${order.map((p) => {
-    const mine = p.id === you();
-    const info = S.players.find((x) => x.id === p.id);
-    const waiting = G.phase === 'pick' ? !p.picked : G.phase === 'tasks' ? p.waiting : false;
-    const st = !info.online ? '💤' : G.phase === 'pick' || G.phase === 'tasks' ? (waiting ? '⏳' : '✅') : '';
-    return `<div class="board ${mine ? 'me' : ''} ${p.id === nextId ? 'next' : ''}"><div class="bh">${avatar(p.id)}<span class="bn">${esc(info.name)}</span>${p.id === nextId ? '<span class="to" title="You pass to them">→</span>' : ''}<span>${st}</span>
-      <span class="meta">🂠${p.handCount}</span>${fridgeHTML(p.fridge)}<b class="sc">${p.total}</b></div>
-      <div class="tbl">${tableHTML(p.table, new Set(p.last.map((c) => c.uid)))}</div></div>`;
-  }).join('')}</div>`;
+  const others = i >= 0 ? G.players.slice(i + 1).concat(G.players.slice(0, i)) : G.players; // clockwise, starting after me
+  const m = others.length;
+  const leaders = getLeaders();
+  const toId = i >= 0 ? G.players[(i + G.dir + n) % n].id : null;
+  const fromId = i >= 0 ? G.players[(i - G.dir + n) % n].id : null;
+  const step = 360 / (i >= 0 ? m + 1 : m);
+  const seats = others.map((p, k) => {
+    const th = ((i >= 0 ? 90 + (k + 1) * step : 90 + (k + 0.5) * step) * Math.PI) / 180;
+    const both = p.id === toId && p.id === fromId;
+    const tag = both ? 'swap ⇄' : p.id === toId ? 'gets yours' : p.id === fromId ? 'sends you' : '';
+    return seatHTML(p, { leaders, tag, cls: p.id === toId ? 'to' : p.id === fromId ? 'from' : '', style: `--ax:${Math.cos(th).toFixed(3)};--ay:${Math.sin(th).toFixed(3)}` });
+  }).join('');
+  const h = RING_H[Math.min(m, 8)] || [400, 400];
+  const hub = m >= 3 ? `<div class="hub ${G.dir > 0 ? 'cw' : 'ccw'}" title="${G.dir > 0 ? 'Hands pass clockwise' : 'Hands pass counter-clockwise (round 3)'}"><span>${G.dir > 0 ? '↻' : '↺'}</span></div>` : '';
+  const me = G.players[i];
+  let mine = '';
+  if (me) {
+    mine = `<div class="board me"><div class="bh">${avatar(me.id)}<span class="bn">You</span><span>${G.phase === 'pick' || G.phase === 'tasks' ? ((G.phase === 'pick' ? !me.picked : me.waiting) ? '⏳' : '✅') : ''}</span>
+      <span class="meta">🂠${me.handCount}</span><b class="sc">${me.total}</b></div>
+      <div class="tcs big">${tallyHTML(me, leaders)}</div>
+      <div class="tbl">${tableHTML(me.table.concat(me.fridge.map((c) => Object.assign({}, c, { fridge: true }))), new Set(me.last.map((c) => c.uid)))}</div></div>`;
+  }
+  return `<div class="ring" style="--rh-m:${h[0]}px;--rh-d:${h[1]}px">${hub}${seats}</div>${mine}`;
 }
 
 const handOrder = (c) => C.CAT_ORDER.indexOf(C.BY_ID[c.type].cat) * 1000 + C.DEFS.indexOf(C.BY_ID[c.type]) * 10 + (c.props.value || c.props.rolls || 0);
@@ -208,10 +272,12 @@ function handbarHTML() {
   const G = g();
   const me = G.me;
   if (!me) return '';
+  const mp = G.players.find((p) => p.id === you());
+  const mine = mp ? `<div class="tcs mine">${tallyHTML(mp, getLeaders())}</div>` : '';
   if (G.phase === 'tasks' && me.task) {
     const t = me.task;
     const title = { second: '🥢 Choose your second card', menu: '📜 Keep one card', copy: '🛎️ Choose a card to copy' }[t.type];
-    return `<div class="handbar"><div class="inner"><div class="title">${title}</div>
+    return `<div class="handbar"><div class="inner">${mine}<div class="title">${title}</div>
       <div class="cards">${t.cards.slice().sort((a, b) => handOrder(a) - handOrder(b)).map((c) => cardHTML(c, { act: 'taskPick' })).join('')}</div>
       <div class="acts">${t.skippable ? '<button class="btn ghost" data-act="taskSkip">Skip</button>' : ''}</div></div></div>`;
   }
@@ -223,13 +289,13 @@ function handbarHTML() {
     return cardHTML(c, { cls, act: G.phase === 'pick' ? 'selectCard' : '' });
   }).join('');
   const canLock = G.phase === 'pick' && sel && sel !== locked || (G.phase === 'pick' && sel && me.chop !== ui.chop);
-  return `<div class="handbar"><div class="inner"><div class="cards">${cards}</div>
+  return `<div class="handbar"><div class="inner">${mine}<div class="cards">${cards}</div>
     <div class="acts">${me.canChop && G.phase === 'pick' ? `<button class="btn ${ui.chop ? 'teal' : 'ghost'}" data-act="toggleChop">🥢 Chopsticks ${ui.chop ? 'ON' : 'off'}</button>` : ''}
     <button class="btn" data-act="lock" ${canLock ? '' : 'disabled'}>${locked && sel === locked && me.chop === ui.chop ? '✓ Locked in' : locked ? 'Change pick' : 'Lock in'}</button></div></div></div>`;
 }
 
 function gameHTML() {
-  return `${headerHTML()}<div class="wrap">${statusHTML()}${boardsHTML()}</div>${S.spectator ? '' : handbarHTML()}`;
+  return `${headerHTML()}<div class="wrap game">${statusHTML()}${boardsHTML()}</div>${S.spectator ? '' : handbarHTML()}`;
 }
 
 /* ---------- score sheet ---------- */
@@ -297,9 +363,17 @@ function gameEndModal() {
     <div class="podium">${G.standings.map((s) => `<div class="pr ${s.rank === 1 ? 'win' : ''}"><span class="rk">${medal(s.rank)}</span>${avatar(s.id)}${esc(pname(s.id))}<span class="muted" style="font-weight:700">🍮${s.desserts}</span><span class="pts">${s.total}</span></div>`).join('')}</div>
         
     ${(() => { const rows = G.sheet.rounds.map((r) => `<tr><td>Round ${r.round}</td>${G.players.map((p) => `<td>${r.totals[p.id]}</td>`).join('')}</tr>`).join('') + `<tr><td>🍮 Desserts</td>${G.players.map((p) => `<td>${G.sheet.desserts.totals[p.id]}</td>`).join('')}</tr>`; return `<div class="scroll-x"><table class="sc"><tr><th></th>${G.players.map((p) => `<th>${esc(pname(p.id))}</th>`).join('')}</tr>${rows}<tr class="tot"><td>Total</td>${G.players.map((p) => `<td>${p.total}</td>`).join('')}</tr></table></div>`; })()}
-    <div class="row" style="margin-top:12px"><button class="btn teal grow" data-act="scores">Scores</button>${isHost() ? '<button class="btn grow" data-act="again">Play again</button>' : '<span class="muted grow">Waiting for host…</span>'}</div></div>`;
+    <div class="row" style="margin-top:12px"><button class="btn teal grow" data-act="scores">Scores</button><button class="btn grow" data-act="again">Play again</button></div></div>`;
 }
 
+function peekModal(pid) {
+  const p = g().players.find((x) => x.id === pid);
+  if (!p) return '';
+  const des = p.fridge.concat(p.table.filter(isDes));
+  return `<div class="sheet"><header><h2>${esc(pname(pid))} · ${p.total} pts</h2><button class="x" data-act="close">✕</button></header>
+    <div class="tbl">${tableHTML(p.table.filter((c) => !isDes(c)), new Set(p.last.map((c) => c.uid)))}</div>
+    ${des.length ? `<div class="cat-h"><span>Desserts</span></div><div class="tbl">${tableHTML(des)}</div>` : ''}</div>`;
+}
 function rulesModal(menuOnly) {
   const ids = menuOnly && g() ? new Set(g().menu) : null;
   const guide = C.CAT_ORDER.map((cat) => {
@@ -320,6 +394,8 @@ function rulesModal(menuOnly) {
 
 /* ---------- main render ---------- */
 function render() {
+  if (S && S.phase === 'lobby') ui.dismissed = '';
+  document.title = g() && g().me && g().phase === 'pick' && !g().me.pick && document.hidden ? '🔔 Your turn · Sushi Go' : 'Sushi Go 🍣';
   // reset local selection when a new turn starts
   if (g() && g().me) {
     const key = g().round + '-' + g().turn;
@@ -342,6 +418,7 @@ function renderModal() {
   if (ui.modal === 'rules') html = rulesModal(false);
   else if (ui.modal === 'menu') html = rulesModal(true);
   else if (ui.modal === 'scores') html = scoresModal();
+  else if (ui.modal && ui.modal.startsWith('peek:') && G) html = peekModal(ui.modal.slice(5));
   else if (G && G.phase === 'roundEnd' && ui.dismissed !== G.phase + G.round) html = roundEndModal();
   else if (G && G.phase === 'gameEnd' && ui.dismissed !== 'end') html = gameEndModal();
   if (!html) { m.classList.add('hidden'); m.innerHTML = ''; return; }
@@ -370,6 +447,7 @@ const ACT = {
   menuRef() { ui.modal = 'menu'; renderModal(); },
   scores() { ui.modal = 'scores'; renderModal(); },
   close() { ui.modal = null; renderModal(); },
+  peek(d) { ui.modal = 'peek:' + d.pid; renderModal(); },
   tab(d) { ui.tab = d.id; renderModal(); },
   dismiss() { ui.dismissed = g().phase + g().round; render(); },
   dismissEnd() { ui.dismissed = 'end'; render(); },

@@ -114,7 +114,7 @@ function act(room, player, body) {
     case 'unpick': need(g, 'No game'); g.unpick(player.id); break;
     case 'task': need(g, 'No game'); player.auto = false; g.task(player.id, body.choice == null ? null : String(body.choice)); break;
     case 'next': need(g, 'No game'); g.next(); break;
-    case 'again': need(isHost && g && g.phase === 'gameEnd', 'Host only, after the game'); room.game = null; break;
+    case 'again': need(g && g.phase === 'gameEnd', 'The game is not finished'); room.game = null; break;
     case 'leave': {
       if (g) { player.auto = true; break; }
       room.players = room.players.filter((p) => p !== player);
@@ -151,7 +151,7 @@ function join(room, name, body) {
   if (room.game) {
     // game running: only allowed to take back a seat whose owner is offline
     if (same && !same.bot && !same.sse.size) { same.secret = rid(16); return same; }
-    throw new GameError(same ? 'That name is taken by someone who is online' : 'Game already started — ask the host to let you take over a seat by using the same name as a dropped player');
+    throw new GameError(same ? 'That name is taken by someone who is online' : 'Game already started. To rejoin, use the exact name you played with.');
   }
   if (same) throw new GameError('That name is already taken in this room');
   if (room.players.length >= MAX_PLAYERS) throw new GameError('Room is full (8 players max)');
@@ -217,9 +217,17 @@ const server = http.createServer(async (req, res) => {
       const set = player ? player.sse : room.watchers;
       set.add(res);
       send(res, view(room, player && player.id));
-      if (player) broadcast(room); // tell others they're online
+      if (player) { player.auto = false; broadcast(room); } // back online: take control again
       const hb = setInterval(() => res.write(': hb\n\n'), 20000);
-      req.on('close', () => { clearInterval(hb); set.delete(res); if (rooms.has(room.code) && player) broadcast(room); });
+      req.on('close', () => {
+        clearInterval(hb); set.delete(res);
+        if (!rooms.has(room.code) || !player) return;
+        broadcast(room);
+        // dropped mid-game: after 30s a bot plays for them so nobody waits forever; they take over again when they return
+        if (room.game) setTimeout(() => {
+          if (rooms.has(room.code) && room.game && !player.sse.size && !player.auto) { player.auto = true; broadcast(room); }
+        }, 30000).unref();
+      });
       return;
     }
 
